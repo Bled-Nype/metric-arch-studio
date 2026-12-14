@@ -178,7 +178,7 @@ def layout(lang, key, title, desc, body, extra=None, trail=None):
     bar = '<div class="pbar">%s · <mark class="tbc">highlighted</mark> %s</div>' % (esc(UI["preview"][lang]), esc(UI["preview2"][lang])) if PREVIEW else ""
     ftl = "".join('<a href="%s">%s</a>' % (href(lang, key, lang, k), esc(l[lang])) for k, l in NAV + [("contact", CTA)])
     ftc = "".join('<a href="%s">%s</a>' % (href(lang, key, lang, "cat:" + c[0]), esc(c[1][lang])) for c in CATS)
-    meta = '<meta name="claude:search" content="Draft multi-page website for an architecture studio in Prishtina, Kosovo, in English, Albanian and German. Dark charcoal and gold design with services, project categories with image slots, Kosovo and worldwide offers, FAQ and contact. Placeholders are highlighted in yellow.">\n' if PREVIEW else ""
+    meta = '<meta name="claude:search" content="Draft multi-page website for an architecture studio in Prishtina, Kosovo, in English, Albanian and German. Dark charcoal and gold design with services, project categories with image slots, Kosovo and worldwide offers, FAQ and contact. Placeholders are highlighted in yellow.">\n<meta name="robots" content="noindex, nofollow">\n' if PREVIEW else ""
     return """<!DOCTYPE html>
 <html lang="%(loc)s">
 <head>
