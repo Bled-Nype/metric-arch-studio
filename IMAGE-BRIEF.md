@@ -16,7 +16,9 @@ Please send high-quality images for each project category. Same file names let u
 | Visualization | 3+ best renders, any building type | visualization-1.jpg ... -3.jpg |
 
 Extra views: add -2 and -3, for example residential-1-2.jpg and residential-1-3.jpg.
-Home page hero (optional): hero.jpg, portrait 4:5, the strongest night render.
+Home page hero: hero.jpg, portrait 4:5, the strongest night render.
+Services and Studio pages: studio.jpg, landscape 16:9, a strong exterior view or a studio/team photo.
+(Both currently hold placeholder concept renders; dropping in real files with the same names replaces them.)
 
 **Also send for each project:** name, city, year, approximate area (m²), status (completed / in progress), and what the studio did (design, documents, supervision), plus 2 to 3 sentences about the brief.
 

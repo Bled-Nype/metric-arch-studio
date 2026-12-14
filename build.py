@@ -113,15 +113,35 @@ def art(kind, s=0):
     o.append("</svg>")
     return "".join(o)
 
-def media(lang, key, name, kind, s, alt, slotlabel=True):
+def media(lang, key, name, kind, s, alt, slotlabel=True, eager=False, note=False):
     for ext in ("jpg", "jpeg", "png", "webp"):
         p = os.path.join(IMG, "%s.%s" % (name, ext))
         if os.path.exists(p):
             dst = os.path.join(OUT, "assets/img"); os.makedirs(dst, exist_ok=True)
             shutil.copy(p, os.path.join(dst, "%s.%s" % (name, ext)))
-            return '<div class="media"><img src="%sassets/img/%s.%s" alt="%s" loading="lazy"></div>' % (root(lang, key), name, ext, esc(alt))
+            wh = img_size(p)
+            dims = ' width="%d" height="%d"' % wh if wh else ""
+            load = ' fetchpriority="high"' if eager else ' loading="lazy" decoding="async"'
+            lab = '<span class="slotlbl">%s</span>' % esc(UI["render_note"][lang]) if (note and PREVIEW) else ""
+            return '<div class="media"><img src="%sassets/img/%s.%s" alt="%s"%s%s>%s</div>' % (root(lang, key), name, ext, esc(alt), dims, load, lab)
     lab = '<span class="slotlbl">%s</span>' % esc(UI["slot"][lang]) if slotlabel else ""
     return '<div class="media slot" role="img" aria-label="%s">%s%s</div>' % (esc(alt), art(kind, s), lab)
+
+def img_size(p):
+    """(width, height) of a JPEG or PNG without extra packages; None if unknown."""
+    import struct
+    with open(p, "rb") as f:
+        d = f.read(64 * 1024)
+    if d[:8] == b"\x89PNG\r\n\x1a\n": return struct.unpack(">II", d[16:24])
+    i = 2
+    while d[:2] == b"\xff\xd8" and i < len(d) - 9:
+        if d[i] != 0xFF: return None
+        m, ln = d[i + 1], struct.unpack(">H", d[i + 2:i + 4])[0]
+        if m in (0xC0, 0xC1, 0xC2): h, w = struct.unpack(">HH", d[i + 5:i + 9]); return (w, h)
+        i += 2 + ln
+    return None
+
+def has_img(name): return any(os.path.exists(os.path.join(IMG, "%s.%s" % (name, e))) for e in ("jpg", "jpeg", "png", "webp"))
 
 # ------------------------------------------------------------------ project data
 def ptitle(c, n): return "[[Project name %d]]" % n
@@ -219,7 +239,7 @@ def layout(lang, key, title, desc, body, extra=None, trail=None):
   <div><h4>%(projects)s</h4>%(ftc)s</div>
   <div><h4>%(ct)s</h4><p>%(phone)s<br>%(email)s<br>%(addr)s</p><p><a href="%(ig)s" rel="me noopener">Instagram</a> · <a href="%(li)s" rel="noopener">LinkedIn</a></p></div>
  </div>
- <div class="wrap fbase"><span>© %(year)s %(site)s</span><span class="langs">%(langs)s</span></div>
+ <div class="wrap fbase"><span>© %(year)s %(site)s</span><a class="totop" href="#">%(totop)s ↑</a><span class="langs">%(langs)s</span></div>
 </footer>
 <script src="%(r)sassets/site.js"></script>
 </body>
@@ -228,14 +248,19 @@ def layout(lang, key, title, desc, body, extra=None, trail=None):
            D=D, ogl=LOCALE[lang].replace("-", "_"), r=r, ld=jsonld(lang, key, title, desc, extra or [], trail or []), bar=bar, home=href(lang, key, lang, "home"),
            logo=LOGO, nav=nav, contact=href(lang, key, lang, "contact"), cta=esc(CTA[lang]), langs=langs, body=body, footer=esc(UI["footer"][lang]),
            ftl=ftl, projects=esc(NAV[1][1][lang]), ftc=ftc, ct=esc(UI["contact_us"][lang]), phone=ph(SITE["phone"]), email=ph(SITE["email"]),
-           addr="%s, %s %s" % (ph(SITE["street"]), SITE["postal"], SITE["city"]), ig=SITE["instagram"], li=SITE["linkedin"], year=datetime.date.today().year)
+           addr="%s, %s %s" % (ph(SITE["street"]), SITE["postal"], SITE["city"]), ig=SITE["instagram"], li=SITE["linkedin"], year=datetime.date.today().year, totop=esc(UI["to_top"][lang]))
 
-def pagehead(lang, key, h1, lead, eyebrow=None, trail=None):
+def wideimg(lang, key):
+    """Wide image under the page head (images/studio.jpg). Skipped if the file is missing."""
+    if not has_img("studio"): return ""
+    return '<section class="wrap sec"><figure class="wide rv">%s</figure></section>' % media(lang, key, "studio", "house", 1, UI["studio_alt"][lang], note=True)
+
+def pagehead(lang, key, h1, lead, eyebrow=None, trail=None, after=""):
     bc = ""
     if trail:
         parts = ['<a href="%s">%s</a>' % (href(lang, key, lang, "home"), esc(UI["breadcrumb_home"][lang]))] + ['<a href="%s">%s</a>' % (href(lang, key, lang, k), esc(clean(n))) for n, k in trail[:-1]] + ["<span>%s</span>" % esc(clean(trail[-1][0]))]
         bc = '<nav class="crumbs" aria-label="Breadcrumb">%s</nav>' % " / ".join(parts)
-    return '<section class="phead"><div class="wrap">%s%s<h1 class="rv">%s</h1><p class="lead rv">%s</p></div></section>' % (bc, '<p class="eyebrow">%s</p>' % esc(eyebrow) if eyebrow else "", h1, ph(lead))
+    return '<section class="phead"><div class="wrap">%s%s<h1 class="rv">%s</h1><p class="lead rv">%s</p>%s</div></section>' % (bc, '<p class="eyebrow">%s</p>' % esc(eyebrow) if eyebrow else "", h1, ph(lead), after)
 
 def ctaband(lang, key):
     return '<section class="band"><div class="wrap"><h2 class="rv">%s</h2><p class="rv">%s</p><a class="btn big rv" href="%s">%s</a></div></section>' % (ph(HOME["cta_h"][lang]), ph(HOME["cta_p"][lang]), href(lang, key, lang, "contact"), esc(CTA[lang]))
@@ -266,15 +291,15 @@ HERO_SVG = """<svg class="draw" viewBox="0 0 640 520" aria-hidden="true" fill="n
 
 def page_home(lang):
     k = "home"; H = HOME
-    art_html = media(lang, k, "hero", "res", 0, "Metric Architecture Studio", slotlabel=False) if os.path.exists(os.path.join(IMG, "hero.jpg")) else HERO_SVG
+    art_html = media(lang, k, "hero", "house", 0, UI["hero_alt"][lang], slotlabel=False, eager=True, note=True) if has_img("hero") else HERO_SVG
     hero = ('<section class="hero"><div class="wrap hgrid"><div><p class="eyebrow rv">%s</p><h1 class="rv">%s</h1><p class="lead rv">%s</p>'
-            '<p class="ctas rv"><a class="btn big" href="%s">%s</a><a class="btn ghost big" href="%s">%s</a></p></div><div class="hart">%s</div></div></section>') % (
+            '<p class="ctas rv"><a class="btn big" href="%s">%s</a><a class="btn ghost big" href="%s">%s</a></p></div><div class="hart">%s</div></div><a class="cue" href="#scope">%s <span aria-hidden="true">↓</span></a></section>') % (
         esc(H["eyebrow"][lang]), H["h1"][lang], ph(H["lead"][lang]), href(lang, k, lang, "contact"), esc(CTA[lang]),
-        href(lang, k, lang, "projects"), esc(UI["all"][lang]), art_html)
+        href(lang, k, lang, "projects"), esc(UI["all"][lang]), art_html, esc(UI["scroll"][lang]))
     mq = "".join("<span>%s</span>" % esc(x) for x in H["marquee"][lang])
     marquee = '<div class="marquee" aria-hidden="true"><div class="track">%s%s</div></div>' % (mq, mq)
     sp = SCOPE["points"][lang]
-    offers = ('<section class="wrap sec"><div class="scope"><div><h2 class="rv">%s</h2><p class="lead rv">%s</p></div><ul class="ticks rv">%s</ul></div></section>') % (
+    offers = ('<section class="wrap sec" id="scope"><div class="scope"><div><h2 class="rv">%s</h2><p class="lead rv">%s</p></div><ul class="ticks rv">%s</ul></div></section>') % (
         esc(SCOPE["h"][lang]), esc(SCOPE["p"][lang]), "".join("<li><strong>%s</strong><span>%s</span></li>" % (esc(a), esc(b2)) for a, b2 in sp))
     services = '<section class="wrap sec"><div class="shead"><h2 class="rv">%s</h2><a class="more" href="%s">%s →</a></div>%s</section>' % (esc(H["services_h"][lang]), href(lang, k, lang, "services"), esc(NAV[0][1][lang]), svc_cards(lang, k, 4))
     tiles = "".join(tile(lang, k, c[0], 1) for c in CATS[:4])
@@ -298,7 +323,9 @@ def page_services(lang):
         esc(SCOPE["h"][lang]), esc(SCOPE["p"][lang]), "".join("<li><strong>%s</strong><span>%s</span></li>" % (esc(a), esc(b2)) for a, b2 in sp), esc(SCOPE["note"][lang]))
     proc = '<section class="wrap sec"><h2 class="rv">%s</h2>%s</section>' % (esc(HOME["process_h"][lang]), steps_html(HOME["process"][lang]))
     faqs = '<section class="wrap sec narrow"><h2 class="rv">%s</h2>%s</section>' % (esc(HOME["faq_h"][lang]), faq_html(lang, fq))
-    body = pagehead(lang, k, esc(P["h1"][lang]), P["lead"][lang], trail=trail) + '<section class="wrap sec">%s</section>' % items + scope + proc + faqs + ctaband(lang, k)
+    jump = '<nav class="chips jump" aria-label="%s">%s</nav>' % (esc(UI["on_page"][lang]), "".join('<a href="#%s">%s</a>' % (s[0], esc(s[1][lang])) for s in SERVICES))
+    body = (pagehead(lang, k, esc(P["h1"][lang]), P["lead"][lang], trail=trail, after=jump) + wideimg(lang, k) +
+            '<section class="wrap sec">%s</section>' % items + scope + proc + faqs + ctaband(lang, k))
     ex = [faq_node(lang, k, fq)] + [{"@type": "Service", "@id": absurl(lang, k) + "#" + s[0], "name": s[1][lang], "description": s[3][lang], "provider": {"@id": org_id()}, "areaServed": "Kosovo" if s[0] == "supervision" else ["Kosovo", "Worldwide"]} for s in SERVICES]
     return layout(lang, k, P["title"][lang], P["desc"][lang], body, extra=ex, trail=trail)
 
@@ -332,9 +359,9 @@ def page_proj(lang, c, n):
     gal = "".join(media(lang, k, "%s-%d-%d" % (c, n, i), cat[3], n + i, "%s %d" % (cat[1][lang], i)) for i in (2, 3))
     nxt = n + 1 if n < cat[4] else 1
     body = (pagehead(lang, k, ph(ptitle(c, n)), cat[2][lang], eyebrow=cat[1][lang], trail=trail) +
-            '<section class="wrap"><div class="hero-media rv">%s</div></section>' % media(lang, k, "%s-%d" % (c, n), cat[3], n, cat[1][lang]) +
+            '<section class="wrap sec"><div class="hero-media rv">%s</div></section>' % media(lang, k, "%s-%d" % (c, n), cat[3], n, cat[1][lang]) +
             '<section class="wrap sec pgrid"><div class="rv"><h2>%s</h2><p>%s</p></div>%s</section>' % (esc(UI["about_project"][lang]), ph(UI["project_ph"][lang]), dl) +
-            '<section class="wrap"><h2 class="rv">%s</h2><div class="gal rv">%s</div></section>' % (esc(UI["gallery"][lang]), gal) +
+            '<section class="wrap sec"><h2 class="rv">%s</h2><div class="gal rv">%s</div></section>' % (esc(UI["gallery"][lang]), gal) +
             '<section class="wrap sec nav2"><a href="%s">← %s</a><a href="%s">%s →</a></section>' % (href(lang, k, lang, ck), esc(UI["back"][lang]), href(lang, k, lang, "proj:%s:%d" % (c, nxt)), esc(UI["next"][lang])) + ctaband(lang, k))
     ex = [{"@type": "CreativeWork", "name": clean(ptitle(c, n)), "genre": cat[1][lang], "creator": {"@id": org_id()}, "inLanguage": LOCALE[lang]}]
     return layout(lang, k, title, desc, body, extra=ex, trail=trail)
@@ -342,7 +369,7 @@ def page_proj(lang, c, n):
 def page_about(lang):
     k = "about"; P = ABOUT; trail = [(NAV[2][1][lang], k)]
     vals = '<div class="cards">%s</div>' % "".join('<div class="card rv"><h3>%s</h3><p>%s</p></div>' % (esc(a), esc(b)) for a, b in P["values"][lang])
-    body = (pagehead(lang, k, esc(P["h1"][lang]), P["p1"][lang], trail=trail) +
+    body = (pagehead(lang, k, esc(P["h1"][lang]), P["p1"][lang], trail=trail) + wideimg(lang, k) +
             '<section class="wrap sec narrow"><p class="big rv">%s</p></section>' % esc(P["p2"][lang]) +
             '<section class="wrap sec">%s</section>' % vals +
             '<section class="wrap sec narrow"><h2 class="rv">%s</h2><p class="rv">%s</p><h2 class="rv">%s</h2><p class="rv">%s</p></section>' % (esc(P["team_h"][lang]), ph(P["team_ph"][lang]), esc(P["lang_h"][lang]), esc(P["lang_p"][lang])) + ctaband(lang, k))
@@ -406,6 +433,7 @@ def main():
     open(os.path.join(OUT, "assets/site.css"), "w", encoding="utf-8").write(read("site.css"))
     open(os.path.join(OUT, "assets/site.js"), "w", encoding="utf-8").write(read("site.js"))
     open(os.path.join(OUT, "assets/logo.svg"), "w").write(LOGO_FILE)
+    open(os.path.join(OUT, ".nojekyll"), "w").close()  # GitHub Pages: serve files as-is
     open(os.path.join(OUT, "llms.txt"), "w", encoding="utf-8").write(llms())
     bots = "".join("User-agent: %s\nAllow: /\n" % b for b in ("GPTBot", "OAI-SearchBot", "ChatGPT-User", "ClaudeBot", "Claude-SearchBot", "PerplexityBot", "Google-Extended"))
     open(os.path.join(OUT, "robots.txt"), "w").write("User-agent: *\nAllow: /\n\n# AI search crawlers are welcome\n%s\nSitemap: %s/sitemap.xml\n" % (bots, D))

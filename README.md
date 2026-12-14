@@ -11,7 +11,8 @@ Static multi-page website (English, Albanian, German) for Metric Architecture St
 | `build.py` | Generator that turns `content.py` into the pages in `dist/`. |
 | `site.css`, `site.js` | Styles and small scripts (copied into `dist/assets/`). |
 | `IMAGE-BRIEF.md` | Which photos the site needs and how to name them. |
-| `images/` | (create it) Real project photos, named `<category>-<n>.jpg`. |
+| `images/` | Photos used by the site. `hero.jpg` (home, portrait 4:5) and `studio.jpg` (Services + Studio pages, 16:9) are currently **placeholder 3D concept renders** made for this site; replace them with real project photos of the same name and rebuild. Project photos go here too, named `<category>-<n>.jpg`. |
+| `tools/placeholder-render/` | The three.js scene used to generate the two placeholder renders (no third-party images, nothing to license). |
 
 ## Rebuild the site
 
