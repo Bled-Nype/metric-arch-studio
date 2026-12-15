@@ -113,7 +113,7 @@ def art(kind, s=0):
     o.append("</svg>")
     return "".join(o)
 
-def media(lang, key, name, kind, s, alt, slotlabel=True, eager=False, note=False):
+def media(lang, key, name, kind, s, alt, slotlabel=True, eager=False, note=False, sizes="(max-width: 900px) 100vw, 1100px"):
     for ext in ("jpg", "jpeg", "png", "webp"):
         p = os.path.join(IMG, "%s.%s" % (name, ext))
         if os.path.exists(p):
@@ -123,7 +123,13 @@ def media(lang, key, name, kind, s, alt, slotlabel=True, eager=False, note=False
             dims = ' width="%d" height="%d"' % wh if wh else ""
             load = ' fetchpriority="high"' if eager else ' loading="lazy" decoding="async"'
             lab = '<span class="slotlbl">%s</span>' % esc(UI["render_note"][lang]) if (note and PREVIEW) else ""
-            return '<div class="media"><img src="%sassets/img/%s.%s" alt="%s"%s%s>%s</div>' % (root(lang, key), name, ext, esc(alt), dims, load, lab)
+            srcset = ""
+            sm = os.path.join(IMG, "%s-800.%s" % (name, ext))
+            if os.path.exists(sm) and wh:
+                shutil.copy(sm, os.path.join(dst, "%s-800.%s" % (name, ext)))
+                b = "%sassets/img/%s" % (root(lang, key), name)
+                srcset = ' srcset="%s-800.%s 800w, %s.%s %dw" sizes="%s"' % (b, ext, b, ext, wh[0], sizes)
+            return '<div class="media"><img src="%sassets/img/%s.%s"%s alt="%s"%s%s>%s</div>' % (root(lang, key), name, ext, srcset, esc(alt), dims, load, lab)
     lab = '<span class="slotlbl">%s</span>' % esc(UI["slot"][lang]) if slotlabel else ""
     return '<div class="media slot" role="img" aria-label="%s">%s%s</div>' % (esc(alt), art(kind, s), lab)
 
@@ -162,7 +168,7 @@ def tile(lang, fk, c, n):
         cap = '<div class="cap"><span class="catlbl">%s</span><h3>%s</h3><span class="meta">%s</span></div>' % (esc(cat[1][lang]), ph(ptitle(c, n, lang)), pmeta(c, n, lang))
     else:
         cap = '<div class="cap"><span class="catlbl">%s</span></div>' % esc(cat[1][lang])
-    inner = media(lang, fk, "%s-%d" % (c, n), cat[3], n, alt, slotlabel=False) + cap
+    inner = media(lang, fk, "%s-%d" % (c, n), cat[3], n, alt, slotlabel=False, sizes="(max-width: 700px) 100vw, (max-width: 1100px) 50vw, 420px") + cap
     if has_detail(cat):
         return '<a class="tile rv" data-cat="%s" href="%s">%s</a>' % (c, href(lang, fk, lang, "proj:%s:%d" % (c, n)), inner)
     return '<div class="tile rv" data-cat="%s">%s</div>' % (c, inner)
@@ -375,7 +381,7 @@ def page_proj(lang, c, n):
     else: vals = [ph("[[City]]"), ph("[[Year]]"), ph("[[m²]]"), ph("[[Completed / In progress]]"), ph(UI["role_ph"][lang])]
     dl = '<dl class="spec rv">%s</dl>' % "".join("<dt>%s</dt><dd>%s</dd>" % (esc(a), b) for a, b in zip(UI["details"][lang], vals))
     ng = d["gallery"] if d else 2
-    gal = "".join(media(lang, k, "%s-%d-%d" % (c, n, i), cat[3], n + i, "%s, %d" % (clean(name), i)) for i in range(2, ng + 2))
+    gal = "".join(media(lang, k, "%s-%d-%d" % (c, n, i), cat[3], n + i, "%s, %d" % (clean(name), i), sizes="(max-width: 900px) 100vw, 640px") for i in range(2, ng + 2))
     galsec = '<section class="wrap sec"><h2 class="rv">%s</h2><div class="gal rv">%s</div></section>' % (esc(UI["gallery"][lang]), gal) if ng else ""
     nxt = n + 1 if n < cat[4] else 1
     body = (pagehead(lang, k, ph(name), cat[2][lang], eyebrow=cat[1][lang], trail=trail) +
