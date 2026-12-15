@@ -56,7 +56,7 @@ def root(lang, key): return "../" * len(dirof(lang, key))
 
 CAT = {c[0]: c for c in CATS}
 def projects_of(c): return range(1, c[4] + 1)
-def has_detail(c): return c[0] != "visualization"
+def has_detail(c): return c[0] not in ("visualization", "modeling")
 
 ALLKEYS = ["home", "services", "projects", "about", "faq", "contact"]
 for c in CATS:
@@ -113,7 +113,7 @@ def art(kind, s=0):
     o.append("</svg>")
     return "".join(o)
 
-def media(lang, key, name, kind, s, alt, slotlabel=True, eager=False, note=False):
+def media(lang, key, name, kind, s, alt, slotlabel=True, eager=False, note=False, sizes="(max-width: 900px) 100vw, 1100px"):
     for ext in ("jpg", "jpeg", "png", "webp"):
         p = os.path.join(IMG, "%s.%s" % (name, ext))
         if os.path.exists(p):
@@ -123,7 +123,13 @@ def media(lang, key, name, kind, s, alt, slotlabel=True, eager=False, note=False
             dims = ' width="%d" height="%d"' % wh if wh else ""
             load = ' fetchpriority="high"' if eager else ' loading="lazy" decoding="async"'
             lab = '<span class="slotlbl">%s</span>' % esc(UI["render_note"][lang]) if (note and PREVIEW) else ""
-            return '<div class="media"><img src="%sassets/img/%s.%s" alt="%s"%s%s>%s</div>' % (root(lang, key), name, ext, esc(alt), dims, load, lab)
+            srcset = ""
+            sm = os.path.join(IMG, "%s-800.%s" % (name, ext))
+            if os.path.exists(sm) and wh:
+                shutil.copy(sm, os.path.join(dst, "%s-800.%s" % (name, ext)))
+                b = "%sassets/img/%s" % (root(lang, key), name)
+                srcset = ' srcset="%s-800.%s 800w, %s.%s %dw" sizes="%s"' % (b, ext, b, ext, wh[0], sizes)
+            return '<div class="media"><img src="%sassets/img/%s.%s"%s alt="%s"%s%s>%s</div>' % (root(lang, key), name, ext, srcset, esc(alt), dims, load, lab)
     lab = '<span class="slotlbl">%s</span>' % esc(UI["slot"][lang]) if slotlabel else ""
     return '<div class="media slot" role="img" aria-label="%s">%s%s</div>' % (esc(alt), art(kind, s), lab)
 
@@ -162,7 +168,7 @@ def tile(lang, fk, c, n):
         cap = '<div class="cap"><span class="catlbl">%s</span><h3>%s</h3><span class="meta">%s</span></div>' % (esc(cat[1][lang]), ph(ptitle(c, n, lang)), pmeta(c, n, lang))
     else:
         cap = '<div class="cap"><span class="catlbl">%s</span></div>' % esc(cat[1][lang])
-    inner = media(lang, fk, "%s-%d" % (c, n), cat[3], n, alt, slotlabel=False) + cap
+    inner = media(lang, fk, "%s-%d" % (c, n), cat[3], n, alt, slotlabel=False, sizes="(max-width: 700px) 100vw, (max-width: 1100px) 50vw, 420px") + cap
     if has_detail(cat):
         return '<a class="tile rv" data-cat="%s" href="%s">%s</a>' % (c, href(lang, fk, lang, "proj:%s:%d" % (c, n)), inner)
     return '<div class="tile rv" data-cat="%s">%s</div>' % (c, inner)
@@ -179,7 +185,7 @@ def org_node(lang):
             "geo": {"@type": "GeoCoordinates", "latitude": SITE["lat"], "longitude": SITE["lng"]},
             "areaServed": [{"@type": "Country", "name": n} for n in ("Kosovo",)] + ["Worldwide"],
             "knowsLanguage": ["sq", "en", "de"],
-            "knowsAbout": ["Architecture", "Residential architecture", "House design", "Villa design", "Mixed-use buildings", "Interior design", "Architectural visualization", "Construction supervision in Kosovo", "Remote architectural design"],
+            "knowsAbout": ["Architecture", "Residential architecture", "House design", "Villa design", "Warehouse design", "3D modeling", "Interior design", "Architectural visualization", "Construction supervision in Kosovo", "Remote architectural design"],
             "sameAs": [SITE["instagram"], SITE["linkedin"]],
             "hasOfferCatalog": {"@type": "OfferCatalog", "name": HOME["services_h"][lang], "itemListElement": sv}}
 
@@ -328,8 +334,10 @@ def page_services(lang):
     k = "services"; P = SERVICES_PAGE; trail = [(P["h1"][lang], k)]
     items = ""
     for s in SERVICES:
-        items += ('<article class="svc rv" id="%s"><div><h2>%s</h2></div><div><p class="big">%s</p><p>%s</p><p class="avail"><span>%s</span> %s</p></div></article>') % (
-            s[0], esc(s[1][lang]), esc(s[2][lang]), esc(s[3][lang]), esc(P["where"][lang]), esc(P["where_txt"][lang][1 if s[0] == "supervision" else 0]))
+        items += ('<article class="svc rv" id="%s"><div><h2>%s</h2></div><div><p class="big">%s</p><p>%s</p><p class="avail"><span>%s</span> %s</p><p><a class="more" href="%s">%s →</a></p></div></article>') % (
+            s[0], esc(s[1][lang]), esc(s[2][lang]), esc(s[3][lang]), esc(P["where"][lang]), esc(P["where_txt"][lang][0]), href(lang, k, lang, "cat:" + s[0]), esc(P["see"][lang]))
+    stages = '<section class="wrap sec"><h2 class="rv">%s</h2><p class="lead rv">%s</p><div class="cards">%s</div></section>' % (
+        esc(P["stages_h"][lang]), esc(P["stages_p"][lang]), "".join('<div class="card rv"><h3>%s</h3><p>%s</p></div>' % (esc(a[lang]), esc(b[lang])) for a, b in STAGES))
     fq = [FAQ[0], FAQ[1], FAQ[2], FAQ[4]]
     sp = SCOPE["points"][lang]
     scope = ('<section class="wrap sec"><div class="panel dark rv"><h2>%s</h2><p>%s</p><ul class="ticks">%s</ul><p class="small">%s</p></div></section>') % (
@@ -338,8 +346,8 @@ def page_services(lang):
     faqs = '<section class="wrap sec narrow"><h2 class="rv">%s</h2>%s</section>' % (esc(HOME["faq_h"][lang]), faq_html(lang, fq))
     jump = '<nav class="chips jump" aria-label="%s">%s</nav>' % (esc(UI["on_page"][lang]), "".join('<a href="#%s">%s</a>' % (s[0], esc(s[1][lang])) for s in SERVICES))
     body = (pagehead(lang, k, esc(P["h1"][lang]), P["lead"][lang], trail=trail, after=jump) + wideimg(lang, k) +
-            '<section class="wrap sec">%s</section>' % items + scope + proc + faqs + ctaband(lang, k))
-    ex = [faq_node(lang, k, fq)] + [{"@type": "Service", "@id": absurl(lang, k) + "#" + s[0], "name": s[1][lang], "description": s[3][lang], "provider": {"@id": org_id()}, "areaServed": "Kosovo" if s[0] == "supervision" else ["Kosovo", "Worldwide"]} for s in SERVICES]
+            '<section class="wrap sec">%s</section>' % items + stages + scope + proc + faqs + ctaband(lang, k))
+    ex = [faq_node(lang, k, fq)] + [{"@type": "Service", "@id": absurl(lang, k) + "#" + s[0], "name": s[1][lang], "description": s[3][lang], "provider": {"@id": org_id()}, "areaServed": ["Kosovo", "Worldwide"]} for s in SERVICES]
     return layout(lang, k, P["title"][lang], P["desc"][lang], body, extra=ex, trail=trail)
 
 def page_projects(lang):
@@ -373,7 +381,7 @@ def page_proj(lang, c, n):
     else: vals = [ph("[[City]]"), ph("[[Year]]"), ph("[[m²]]"), ph("[[Completed / In progress]]"), ph(UI["role_ph"][lang])]
     dl = '<dl class="spec rv">%s</dl>' % "".join("<dt>%s</dt><dd>%s</dd>" % (esc(a), b) for a, b in zip(UI["details"][lang], vals))
     ng = d["gallery"] if d else 2
-    gal = "".join(media(lang, k, "%s-%d-%d" % (c, n, i), cat[3], n + i, "%s, %d" % (clean(name), i)) for i in range(2, ng + 2))
+    gal = "".join(media(lang, k, "%s-%d-%d" % (c, n, i), cat[3], n + i, "%s, %d" % (clean(name), i), sizes="(max-width: 900px) 100vw, 640px") for i in range(2, ng + 2))
     galsec = '<section class="wrap sec"><h2 class="rv">%s</h2><div class="gal rv">%s</div></section>' % (esc(UI["gallery"][lang]), gal) if ng else ""
     nxt = n + 1 if n < cat[4] else 1
     body = (pagehead(lang, k, ph(name), cat[2][lang], eyebrow=cat[1][lang], trail=trail) +
@@ -392,8 +400,9 @@ def page_about(lang):
     k = "about"; P = ABOUT; trail = [(NAV[2][1][lang], k)]
     vals = '<div class="cards">%s</div>' % "".join('<div class="card rv"><h3>%s</h3><p>%s</p></div>' % (esc(a), esc(b)) for a, b in P["values"][lang])
     body = (pagehead(lang, k, esc(P["h1"][lang]), P["p1"][lang], trail=trail) + wideimg(lang, k) +
-            '<section class="wrap sec narrow"><p class="big rv">%s</p></section>' % esc(P["p2"][lang]) +
+            '<section class="wrap sec narrow"><p class="big rv">%s</p><p class="rv">%s</p><p class="rv">%s</p></section>' % (esc(P["p2"][lang]), esc(P["p3"][lang]), esc(P["p4"][lang])) +
             '<section class="wrap sec">%s</section>' % vals +
+            '<section class="where"><div class="wrap"><div class="three">%s</div></div></section>' % "".join('<div class="rv"><span>%s</span><strong>%s</strong></div>' % (esc(a), esc(b)) for a, b in P["where"][lang]) +
             '<section class="wrap sec narrow"><h2 class="rv">%s</h2><p class="rv">%s</p><h2 class="rv">%s</h2><p class="rv">%s</p></section>' % (esc(P["team_h"][lang]), ph(P["team_ph"][lang]), esc(P["lang_h"][lang]), esc(P["lang_p"][lang])) + ctaband(lang, k))
     return layout(lang, k, P["title"][lang], P["desc"][lang], body, trail=trail)
 
@@ -434,7 +443,7 @@ def llms():
          "Key facts:", "- Location: Prishtina, Kosovo", "- Founded: February 2016. Founder: Arberie Imeri.",
          "- Kosovo clients: design + permit documentation + engineer coordination + construction supervision on site.",
          "- Clients abroad: remote architectural design, drawings (PDF/DWG), 3D visualization. A locally licensed architect/engineer signs the permit application where required. No construction supervision abroad.",
-         "- Services: architectural design, conceptual projects, interior design, technical documentation, construction supervision (Kosovo), architectural visualization, 3D modeling, architectural drawings.",
+         "- What we design: residential buildings, private houses, interior design, warehouse projects, architectural visualization, 3D design & modeling.", "- Services: architectural design, conceptual projects, detailed design & technical documentation for building permits, project supervision & execution (Kosovo), interior design.",
          "- Contact: %s, %s, Instagram %s" % (clean(SITE["email"]), clean(SITE["phone"]), SITE["instagram"]), "", "## Pages (English)"]
     pages = {"home": HOME, "services": SERVICES_PAGE, "projects": PROJECTS_PAGE, "about": ABOUT, "faq": FAQ_PAGE, "contact": CONTACT}
     for k, d in pages.items():
