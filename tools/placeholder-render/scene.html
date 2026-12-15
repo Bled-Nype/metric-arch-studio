@@ -1,0 +1,69 @@
+<!DOCTYPE html><html><body style="margin:0;background:#000"><script type="module">
+import * as THREE from './three.js';
+const P=new URLSearchParams(location.search);const W=+P.get('w'),H=+P.get('h'),view=P.get('v');
+const r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+r.setSize(W,H);r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFSoftShadowMap;
+r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=.95;r.outputColorSpace=THREE.SRGBColorSpace;
+document.body.appendChild(r.domElement);
+const s=new THREE.Scene();
+// dusk sky dome
+const skyGeo=new THREE.SphereGeometry(400,32,16);
+const skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:{},vertexShader:'varying vec3 p;void main(){p=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+fragmentShader:'varying vec3 p;void main(){float h=clamp(p.y,0.,1.);vec3 top=vec3(.02,.03,.06),mid=vec3(.12,.11,.16),hor=vec3(.85,.5,.25);vec3 c=mix(hor,mid,smoothstep(0.,.18,h));c=mix(c,top,smoothstep(.15,.6,h));gl_FragColor=vec4(c,1.);}'});
+s.add(new THREE.Mesh(skyGeo,skyMat));
+s.fog=new THREE.Fog(0x3a2a24,80,330);
+s.add(new THREE.HemisphereLight(0x8a9ac0,0x2a2218,0.9));
+const sun=new THREE.DirectionalLight(0xffb070,1.4);sun.position.set(-60,18,-30);sun.castShadow=true;
+sun.shadow.mapSize.set(4096,4096);Object.assign(sun.shadow.camera,{left:-40,right:40,top:40,bottom:-40,near:1,far:200});sun.shadow.bias=-0.0004;s.add(sun);
+function interior(seed){const c=document.createElement('canvas');c.width=512;c.height=512;const x=c.getContext('2d');
+const g=x.createRadialGradient(256,120,20,256,200,420);g.addColorStop(0,'#ffd9a0');g.addColorStop(.5,'#c87a35');g.addColorStop(1,'#3a2012');x.fillStyle=g;x.fillRect(0,0,512,512);
+x.fillStyle='rgba(20,12,6,.85)';x.fillRect(0,400,512,112); // floor shadow
+x.fillStyle='#1a120c';const r=n=>{seed=(seed*9301+49297)%233280;return seed/233280*n};
+for(let i=0;i<3;i++){const w=60+r(140),X=r(512-w);x.fillRect(X,340+r(30),w,90)}
+x.fillRect(r(400),150,14,280);for(let i=0;i<3;i++){const X=60+r(390);x.fillRect(X,0,3,70+r(60));x.fillStyle='#fff1d0';x.beginPath();x.arc(X+1,140,10,0,7);x.fill();x.fillStyle='#1a120c'}
+const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t}
+const M=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.85,metalness:0},o));
+const concrete=M(0xb9b4aa,{roughness:.9}),dark=M(0x1d1c1a,{roughness:.6}),wood=M(0x6b4a2e,{roughness:.7}),
+ glass=M(0x0c0d0f,{roughness:.08,metalness:.6}),warm=new THREE.MeshStandardMaterial({color:0x000000,emissive:0xffb35c,emissiveIntensity:1.6}),win=k=>new THREE.MeshStandardMaterial({color:0x050505,roughness:.15,metalness:.4,emissive:0xffffff,emissiveMap:interior(k),emissiveIntensity:.95}),
+ frame=M(0x111111,{roughness:.4,metalness:.5}),grass=M(0x23281a,{roughness:1}),stone=M(0x5a554d,{roughness:.95}),
+ water=M(0x0a2a35,{roughness:.05,metalness:.3,emissive:0x0c4a5a,emissiveIntensity:.55});
+function box(w,h,d,x,y,z,m,cast=true){const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);b.position.set(x,y,z);b.castShadow=cast;b.receiveShadow=true;s.add(b);return b}
+// ground
+const g=new THREE.Mesh(new THREE.PlaneGeometry(600,600),grass);g.rotation.x=-Math.PI/2;g.receiveShadow=true;s.add(g);
+box(34,.3,22,2,.15,4,stone,false); // terrace plinth
+// ground floor: recessed glass volume
+box(20,3.4,10,0,1.85,0,dark);
+// glazing ground floor front (z=5.01)
+for(let i=0;i<6;i++){const x=-8.3+i*3.3;box(3.1,3.0,.05,x,1.85,5.03,win(i*7+3),false);box(.12,3.2,.15,x+1.6,1.85,5.06,frame)}
+box(20,.15,.2,0,3.45,5.06,frame);
+// warm light spill from ground floor
+for(let i=0;i<3;i++){const l=new THREE.PointLight(0xffa850,18,16,1.6);l.position.set(-6+i*6,2,6.5);s.add(l)}
+// side solid wall (stone) left
+box(.6,3.6,12,-10.3,1.95,0,stone);
+// upper cantilevered volume (concrete) shifted right
+box(22,3.6,11,4,5.55,-0.5,concrete);
+// upper strip window with timber louvres
+box(14,1.8,.05,6,5.6,5.02,win(11),false);
+for(let i=0;i<29;i++)box(.12,2.2,.25,-1+i*.5,5.6,5.2,wood);
+// small upper window
+box(3,1.8,.05,-4.5,5.6,5.02,glass,false);
+// roof slab overhang
+box(23,.35,12,4,7.5,-0.5,M(0xd0cbc1));
+// left low wing: wood clad
+box(8,3.2,9,-15,1.75,-2,wood);box(5,2.4,.05,-15,1.6,2.52,win(5),false);
+box(9,.3,10,-15,3.5,-2,M(0xd0cbc1));
+// pool
+box(14,.1,5,6,.33,10.5,water,false);box(14.6,.32,.3,6,.16,8,stone,false);
+box(.1,.1,.1,0,-5,0,stone);const pl=new THREE.PointLight(0x3fc0d8,10,10,1.8);pl.position.set(6,.6,10.5);s.add(pl);
+// trees (simple)
+function tree(x,z,h){const t=box(.3,h*.45,.3,x,h*.22,z,M(0x2a1f17));const c=new THREE.Mesh(new THREE.SphereGeometry(h*.28,16,12),M(0x1c2414,{roughness:1}));c.position.set(x,h*.62,z);c.scale.set(.55,1.7,.55);c.castShadow=true;s.add(c)}
+tree(-30,6,9);tree(30,-8,11);tree(34,6,8);tree(-34,-12,12);tree(22,-18,13);tree(-8,-20,14);
+// distant hills
+for(let i=0;i<9;i++){const h=new THREE.Mesh(new THREE.SphereGeometry(40+i*7,24,12),M(0x15161a,{roughness:1}));h.position.set(-180+i*45,-28+(i%3)*4,-170-(i%2)*30);h.scale.y=.45;s.add(h)}
+// garden lights
+for(let i=0;i<6;i++){const b=box(.15,.6,.15,-14+i*5.5,.3,13,warm,false);}
+let cam;
+if(view==='hero'){cam=new THREE.PerspectiveCamera(44,W/H,.1,800);cam.position.set(27,1.4,19);cam.lookAt(0,5.6,-1);}
+else{cam=new THREE.PerspectiveCamera(32,W/H,.1,800);cam.position.set(-30,3.2,36);cam.lookAt(-1,4,1);}
+r.render(s,cam);window.done=true;
+</script></body></html>
