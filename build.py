@@ -144,12 +144,25 @@ def img_size(p):
 def has_img(name): return any(os.path.exists(os.path.join(IMG, "%s.%s" % (name, e))) for e in ("jpg", "jpeg", "png", "webp"))
 
 # ------------------------------------------------------------------ project data
-def ptitle(c, n): return "[[Project name %d]]" % n
+def pdata(c, n): return PROJ.get("%s-%d" % (c, n))
+def pv(v, lang): return v if isinstance(v, str) else v[lang]
+def ptitle(c, n, lang="en"):
+    d = pdata(c, n)
+    return d["name"][lang] if d else "[[Project name %d]]" % n
+def pmeta(c, n, lang):
+    d = pdata(c, n)
+    if not d: return ph("[[City]]") + " · " + ph("[[Year]]")
+    parts = [pv(d["city"], lang), pv(d["year"], lang)]
+    return " · ".join(ph(x) for x in parts if "[[" not in x) or esc(CAT[c][1][lang])
 
 def tile(lang, fk, c, n):
     cat = CAT[c]
-    inner = media(lang, fk, "%s-%d" % (c, n), cat[3], n, "%s %d" % (cat[1][lang], n), slotlabel=False) + \
-        '<div class="cap"><span class="catlbl">%s</span><h3>%s</h3><span class="meta">%s · %s</span></div>' % (esc(cat[1][lang]), ph(ptitle(c, n)), ph("[[City]]"), ph("[[Year]]"))
+    alt = clean(ptitle(c, n, lang)) if pdata(c, n) else "%s %d" % (cat[1][lang], n)
+    if has_detail(cat):
+        cap = '<div class="cap"><span class="catlbl">%s</span><h3>%s</h3><span class="meta">%s</span></div>' % (esc(cat[1][lang]), ph(ptitle(c, n, lang)), pmeta(c, n, lang))
+    else:
+        cap = '<div class="cap"><span class="catlbl">%s</span></div>' % esc(cat[1][lang])
+    inner = media(lang, fk, "%s-%d" % (c, n), cat[3], n, alt, slotlabel=False) + cap
     if has_detail(cat):
         return '<a class="tile rv" data-cat="%s" href="%s">%s</a>' % (c, href(lang, fk, lang, "proj:%s:%d" % (c, n)), inner)
     return '<div class="tile rv" data-cat="%s">%s</div>' % (c, inner)
@@ -160,7 +173,7 @@ def org_id(): return D + "/#studio"
 def org_node(lang):
     sv = [{"@type": "Offer", "itemOffered": {"@type": "Service", "name": s[1][lang], "description": s[2][lang], "provider": {"@id": org_id()}}} for s in SERVICES]
     return {"@type": ["ProfessionalService", "HomeAndConstructionBusiness"], "@id": org_id(), "name": SITE["name"],
-            "alternateName": [SITE["short"], "metric.archstudio"], "description": clean(HOME["desc"][lang]), "url": D + "/",
+            "alternateName": [SITE["short"], "metric.archstudio"], "description": clean(HOME["desc"][lang]), "url": D + "/", "foundingDate": SITE["founded"], "founder": {"@type": "Person", "name": "Arberie Imeri"},
             "logo": D + "/assets/logo.svg", "image": D + "/assets/og.png", "telephone": clean(SITE["phone"]), "email": clean(SITE["email"]),
             "address": {"@type": "PostalAddress", "streetAddress": clean(SITE["street"]), "addressLocality": SITE["city"], "postalCode": SITE["postal"], "addressCountry": SITE["cc"]},
             "geo": {"@type": "GeoCoordinates", "latitude": SITE["lat"], "longitude": SITE["lng"]},
@@ -253,7 +266,7 @@ def layout(lang, key, title, desc, body, extra=None, trail=None):
 def wideimg(lang, key):
     """Wide image under the page head (images/studio.jpg). Skipped if the file is missing."""
     if not has_img("studio"): return ""
-    return '<section class="wrap sec"><figure class="wide rv">%s</figure></section>' % media(lang, key, "studio", "house", 1, UI["studio_alt"][lang], note=True)
+    return '<section class="wrap sec"><figure class="wide rv">%s</figure></section>' % media(lang, key, "studio", "house", 1, UI["studio_alt"][lang])
 
 def pagehead(lang, key, h1, lead, eyebrow=None, trail=None, after=""):
     bc = ""
@@ -291,7 +304,7 @@ HERO_SVG = """<svg class="draw" viewBox="0 0 640 520" aria-hidden="true" fill="n
 
 def page_home(lang):
     k = "home"; H = HOME
-    art_html = media(lang, k, "hero", "house", 0, UI["hero_alt"][lang], slotlabel=False, eager=True, note=True) if has_img("hero") else HERO_SVG
+    art_html = media(lang, k, "hero", "house", 0, UI["hero_alt"][lang], slotlabel=False, eager=True) if has_img("hero") else HERO_SVG
     hero = ('<section class="hero"><div class="wrap hgrid"><div><p class="eyebrow rv">%s</p><h1 class="rv">%s</h1><p class="lead rv">%s</p>'
             '<p class="ctas rv"><a class="btn big" href="%s">%s</a><a class="btn ghost big" href="%s">%s</a></p></div><div class="hart">%s</div></div><a class="cue" href="#scope">%s <span aria-hidden="true">↓</span></a></section>') % (
         esc(H["eyebrow"][lang]), H["h1"][lang], ph(H["lead"][lang]), href(lang, k, lang, "contact"), esc(CTA[lang]),
@@ -351,19 +364,28 @@ def page_cat(lang, c):
 
 def page_proj(lang, c, n):
     cat = CAT[c]; k = "proj:%s:%d" % (c, n); ck = "cat:" + c
-    trail = [(PROJECTS_PAGE["h1"][lang], "projects"), (cat[1][lang], ck), (ptitle(c, n), k)]
-    title = "%s – %s | %s" % (clean(ptitle(c, n)), cat[1][lang], SITE["name"])
-    desc = "%s %s" % (cat[2][lang], clean(UI["project_ph"][lang]))
-    vals = [ph("[[City]]"), ph("[[Year]]"), ph("[[m²]]"), ph("[[Completed / In progress]]"), ph(UI["role_ph"][lang])]
+    d = pdata(c, n); name = ptitle(c, n, lang)
+    trail = [(PROJECTS_PAGE["h1"][lang], "projects"), (cat[1][lang], ck), (name, k)]
+    title = "%s – %s | %s" % (clean(name), cat[1][lang], SITE["name"])
+    text = d["text"][lang] if d else UI["project_ph"][lang]
+    desc = clean(text)[:155].rsplit(" ", 1)[0] + "…" if len(clean(text)) > 158 else clean(text)
+    if d: vals = [ph(pv(d[f], lang)) for f in ("city", "year", "area", "status", "role")]
+    else: vals = [ph("[[City]]"), ph("[[Year]]"), ph("[[m²]]"), ph("[[Completed / In progress]]"), ph(UI["role_ph"][lang])]
     dl = '<dl class="spec rv">%s</dl>' % "".join("<dt>%s</dt><dd>%s</dd>" % (esc(a), b) for a, b in zip(UI["details"][lang], vals))
-    gal = "".join(media(lang, k, "%s-%d-%d" % (c, n, i), cat[3], n + i, "%s %d" % (cat[1][lang], i)) for i in (2, 3))
+    ng = d["gallery"] if d else 2
+    gal = "".join(media(lang, k, "%s-%d-%d" % (c, n, i), cat[3], n + i, "%s, %d" % (clean(name), i)) for i in range(2, ng + 2))
+    galsec = '<section class="wrap sec"><h2 class="rv">%s</h2><div class="gal rv">%s</div></section>' % (esc(UI["gallery"][lang]), gal) if ng else ""
     nxt = n + 1 if n < cat[4] else 1
-    body = (pagehead(lang, k, ph(ptitle(c, n)), cat[2][lang], eyebrow=cat[1][lang], trail=trail) +
-            '<section class="wrap sec"><div class="hero-media rv">%s</div></section>' % media(lang, k, "%s-%d" % (c, n), cat[3], n, cat[1][lang]) +
-            '<section class="wrap sec pgrid"><div class="rv"><h2>%s</h2><p>%s</p></div>%s</section>' % (esc(UI["about_project"][lang]), ph(UI["project_ph"][lang]), dl) +
-            '<section class="wrap sec"><h2 class="rv">%s</h2><div class="gal rv">%s</div></section>' % (esc(UI["gallery"][lang]), gal) +
+    body = (pagehead(lang, k, ph(name), cat[2][lang], eyebrow=cat[1][lang], trail=trail) +
+            '<section class="wrap sec"><div class="hero-media rv">%s</div></section>' % media(lang, k, "%s-%d" % (c, n), cat[3], n, clean(name), eager=True) +
+            '<section class="wrap sec pgrid"><div class="rv"><h2>%s</h2><p>%s</p></div>%s</section>' % (esc(UI["about_project"][lang]), ph(text), dl) +
+            galsec +
             '<section class="wrap sec nav2"><a href="%s">← %s</a><a href="%s">%s →</a></section>' % (href(lang, k, lang, ck), esc(UI["back"][lang]), href(lang, k, lang, "proj:%s:%d" % (c, nxt)), esc(UI["next"][lang])) + ctaband(lang, k))
-    ex = [{"@type": "CreativeWork", "name": clean(ptitle(c, n)), "genre": cat[1][lang], "creator": {"@id": org_id()}, "inLanguage": LOCALE[lang]}]
+    ex = [{"@type": "CreativeWork", "name": clean(name), "genre": cat[1][lang], "creator": {"@id": org_id()}, "inLanguage": LOCALE[lang], "description": clean(text)}]
+    if d:
+        ex[0]["image"] = D + "/assets/img/%s-%d.jpg" % (c, n)
+        if "[[" not in pv(d["city"], lang): ex[0]["locationCreated"] = {"@type": "Place", "name": pv(d["city"], lang)}
+        if isinstance(d["year"], str): ex[0]["dateCreated"] = d["year"]
     return layout(lang, k, title, desc, body, extra=ex, trail=trail)
 
 def page_about(lang):
@@ -409,15 +431,16 @@ LOGO_FILE = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect w
 def llms():
     L = ["# Metric Architecture Studio", "",
          "> Architecture studio based in Prishtina, Kosovo. Focus on residential and mixed-use projects. In Kosovo: full architectural design, interior design, technical documentation, permit documents and construction supervision. Worldwide: complete architectural design delivered remotely to clients in any country, open to collaborations worldwide. Languages: Albanian, English, German.", "",
-         "Key facts:", "- Location: Prishtina, Kosovo",
+         "Key facts:", "- Location: Prishtina, Kosovo", "- Founded: February 2016. Founder: Arberie Imeri.",
          "- Kosovo clients: design + permit documentation + engineer coordination + construction supervision on site.",
          "- Clients abroad: remote architectural design, drawings (PDF/DWG), 3D visualization. A locally licensed architect/engineer signs the permit application where required. No construction supervision abroad.",
-         "- Services: architectural design, interior design, technical documentation, construction supervision (Kosovo), architectural visualization, 3D modeling, architectural drawings.",
+         "- Services: architectural design, conceptual projects, interior design, technical documentation, construction supervision (Kosovo), architectural visualization, 3D modeling, architectural drawings.",
          "- Contact: %s, %s, Instagram %s" % (clean(SITE["email"]), clean(SITE["phone"]), SITE["instagram"]), "", "## Pages (English)"]
     pages = {"home": HOME, "services": SERVICES_PAGE, "projects": PROJECTS_PAGE, "about": ABOUT, "faq": FAQ_PAGE, "contact": CONTACT}
     for k, d in pages.items():
         L.append("- [%s](%s): %s" % (clean(d["title"]["en"]).split(" | ")[0], absurl("en", k), clean(d["desc"]["en"])))
     L += ["", "## Project categories"] + ["- [%s](%s): %s" % (c[1]["en"], absurl("en", "cat:" + c[0]), c[2]["en"]) for c in CATS]
+    L += ["", "## Selected projects"] + ["- [%s](%s): %s" % (clean(d["name"]["en"]), absurl("en", "proj:%s:%s" % tuple(key.rsplit("-", 1))), clean(d["text"]["en"])) for key, d in PROJ.items()]
     L += ["", "## Other languages", "- Shqip: %s" % absurl("sq", "home"), "- Deutsch: %s" % absurl("de", "home"), "", "## FAQ"]
     L += ["- **%s** %s" % (clean(q["en"]), clean(a["en"])) for q, a in FAQ]
     return "\n".join(L) + "\n"
